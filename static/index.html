@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Store | FastAPI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; }
+
+    header {
+      padding: 28px max(24px, calc((100% - 1120px) / 2));
+      color: white;
+      background: linear-gradient(120deg, #173b72, #2875c7);
+    }
+
+    header h1 { margin: 0 0 6px; font-size: 28px; }
+    header p { margin: 0; color: #dceaff; }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+      gap: 20px;
+      max-width: 1168px;
+      margin: 24px auto;
+      padding: 0 24px;
+    }
+
+    .card {
+      padding: 22px;
+      border: 1px solid #e1e7f0;
+      border-radius: 12px;
+      background: white;
+      box-shadow: 0 4px 16px #1720330a;
+    }
+
+    h2 { margin: 0 0 18px; font-size: 19px; }
+    label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    textarea { min-height: 82px; resize: vertical; }
+    input:focus, textarea:focus { outline: 2px solid #93c5fd; border-color: #2875c7; }
+
+    .actions { display: flex; gap: 8px; margin-top: 18px; }
+
+    button, .docs-link {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 7px;
+      color: white;
+      background: #2469b2;
+      font: inherit;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    button:hover, .docs-link:hover { background: #194f89; }
+    button.secondary { color: #334155; background: #e8edf4; }
+    button.secondary:hover { background: #d9e1eb; }
+    button.danger { padding: 7px 10px; background: #c33b45; }
+    button.edit { padding: 7px 10px; color: #23466c; background: #e4effc; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf3; vertical-align: top; }
+    th { color: #536176; font-size: 13px; }
+    td { font-size: 14px; }
+    td.product-description { max-width: 240px; color: #657187; }
+    td.row-actions { white-space: nowrap; }
+    .empty { padding: 26px 10px; color: #657187; text-align: center; }
+    #message { min-height: 20px; margin: 12px 0 0; font-size: 14px; }
+    #message.error { color: #b4232d; }
+    #message.success { color: #187447; }
+
+    .routes { grid-column: 1 / -1; }
+    .routes ul { margin: 0; padding-left: 20px; color: #526078; line-height: 1.9; }
+    code { color: #173b72; }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; margin-top: 16px; }
+      .routes { grid-column: auto; }
+      header { padding: 22px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Product Store</h1>
+    <p>FastAPI CRUD project — product add, view, edit aur delete karein.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 id="form-title">Naya product add karein</h2>
+      <form id="product-form">
+        <label for="name">Product name</label>
+        <input id="name" name="name" maxlength="100" required>
+
+        <label for="description">Description</label>
+        <textarea id="description" name="description" maxlength="500"></textarea>
+
+        <label for="price">Price</label>
+        <input id="price" name="price" type="number" min="0.01" step="0.01" required>
+
+        <label for="stock">Stock</label>
+        <input id="stock" name="stock" type="number" min="0" step="1" value="0" required>
+
+        <div class="actions">
+          <button id="submit-button" type="submit">Product save karein</button>
+          <button id="cancel-button" class="secondary" type="button" hidden>Cancel</button>
+        </div>
+        <p id="message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Products</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="product-list"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card routes">
+      <h2>Routing / API endpoints</h2>
+      <ul>
+        <li><code>GET /</code> — CRUD web UI</li>
+        <li><code>POST /products/</code> — product create</li>
+        <li><code>GET /products/</code> — all products</li>
+        <li><code>GET /products/{product_id}</code> — single product</li>
+        <li><code>PUT /products/{product_id}</code> — product update</li>
+        <li><code>DELETE /products/{product_id}</code> — product delete</li>
+      </ul>
+      <p><a class="docs-link" href="/docs">API docs (Swagger) kholen</a></p>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#product-form");
+    const list = document.querySelector("#product-list");
+    const message = document.querySelector("#message");
+    const formTitle = document.querySelector("#form-title");
+    const submitButton = document.querySelector("#submit-button");
+    const cancelButton = document.querySelector("#cancel-button");
+    let editingId = null;
+
+    function showMessage(text, type = "") {
+      message.textContent = text;
+      message.className = type;
+    }
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...options.headers },
+      });
+      if (!response.ok) {
+        let detail = `Request failed (${response.status})`;
+        try {
+          const body = await response.json();
+          if (typeof body.detail === "string") detail = body.detail;
+          else if (Array.isArray(body.detail)) detail = body.detail.map(item => item.msg).join(", ");
+        } catch {
+          // Keep the HTTP status message when the response is not JSON.
+        }
+        throw new Error(detail);
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    function makeCell(text, className = "") {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      if (className) cell.className = className;
+      return cell;
+    }
+
+    async function loadProducts() {
+      const products = await request("/products/");
+      list.replaceChildren();
+      if (products.length === 0) {
+        const row = document.createElement("tr");
+        const cell = makeCell("Abhi koi product nahi hai. Pehla product add karein.");
+        cell.colSpan = 5;
+        cell.className = "empty";
+        row.append(cell);
+        list.append(row);
+        return;
+      }
+
+      for (const product of products) {
+        const row = document.createElement("tr");
+        const productCell = document.createElement("td");
+        const productName = document.createElement("strong");
+        productName.textContent = product.name;
+        const description = document.createElement("div");
+        description.className = "product-description";
+        description.textContent = product.description || "";
+        productCell.append(productName, description);
+        row.append(
+          makeCell(String(product.id)),
+          productCell,
+          makeCell(Number(product.price).toFixed(2)),
+          makeCell(String(product.stock)),
+        );
+
+        const actions = document.createElement("td");
+        actions.className = "row-actions";
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "edit";
+        editButton.textContent = "Edit";
+        editButton.addEventListener("click", () => startEdit(product));
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "danger";
+        deleteButton.textContent = "Delete";
+        deleteButton.addEventListener("click", () => removeProduct(product.id));
+        actions.append(editButton, document.createTextNode(" "), deleteButton);
+        row.append(actions);
+        list.append(row);
+      }
+    }
+
+    function resetForm() {
+      form.reset();
+      document.querySelector("#stock").value = "0";
+      editingId = null;
+      formTitle.textContent = "Naya product add karein";
+      submitButton.textContent = "Product save karein";
+      cancelButton.hidden = true;
+    }
+
+    function startEdit(product) {
+      editingId = product.id;
+      form.elements.name.value = product.name;
+      form.elements.description.value = product.description || "";
+      form.elements.price.value = product.price;
+      form.elements.stock.value = product.stock;
+      formTitle.textContent = `Product #${product.id} edit karein`;
+      submitButton.textContent = "Changes save karein";
+      cancelButton.hidden = false;
+      showMessage("");
+      form.elements.name.focus();
+    }
+
+    async function removeProduct(id) {
+      if (!window.confirm(`Product #${id} delete karna hai?`)) return;
+      try {
+        await request(`/products/${id}`, { method: "DELETE" });
+        if (editingId === id) resetForm();
+        await loadProducts();
+        showMessage("Product delete ho gaya.", "success");
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const product = {
+        name: form.elements.name.value,
+        description: form.elements.description.value || null,
+        price: Number(form.elements.price.value),
+        stock: Number(form.elements.stock.value),
+      };
+      const url = editingId === null ? "/products/" : `/products/${editingId}`;
+      const method = editingId === null ? "POST" : "PUT";
+      try {
+        await request(url, { method, body: JSON.stringify(product) });
+        resetForm();
+        await loadProducts();
+        showMessage(method === "POST" ? "Product add ho gaya." : "Product update ho gaya.", "success");
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    });
+
+    cancelButton.addEventListener("click", () => {
+      resetForm();
+      showMessage("");
+    });
+
+    loadProducts().catch(error => showMessage(error.message, "error"));
+  </script>
+</body>
+</html>
