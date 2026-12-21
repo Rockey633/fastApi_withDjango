@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 products.db
 .env
+.env.*
+!.env.example
+.vercel/
